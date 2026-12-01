@@ -1,9 +1,9 @@
 import type { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
 import Stripe from "stripe";
 import { jsonNoStore } from "@/lib/api-response";
 import { resolveTierLabel } from "@/lib/pricing";
 import { fileIntakeIssue } from "@/lib/paperclip";
+import { getResend } from "@/lib/resend";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,9 +39,8 @@ async function notifyBoardByEmail(args: {
   livemode: boolean;
   paperclipIdentifier?: string;
 }): Promise<{ ok: boolean; error?: string }> {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) return { ok: false, error: "RESEND_API_KEY not configured" };
-  const resend = new Resend(apiKey);
+  const resend = getResend();
+  if (!resend) return { ok: false, error: "RESEND_API_KEY not configured" };
   const modeTag = args.livemode ? "LIVE" : "TEST";
   const subject = `[vibe.rehab ${modeTag}] INTAKE: ${args.customerEmail} — ${args.tierName}`;
   const paperclipLine = args.paperclipIdentifier

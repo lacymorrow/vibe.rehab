@@ -1,15 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
+import { getResend } from "@/lib/resend";
 
 const DEFAULT_TEST_EMAIL = "test@test.com";
 const DEFAULT_TEST_RECIPIENT = "admin@buildandserve.com";
-
-function getResend() {
-  if (!process.env.RESEND_API_KEY) {
-    throw new Error("RESEND_API_KEY environment variable is not set");
-  }
-  return new Resend(process.env.RESEND_API_KEY);
-}
 
 function resolveTestRouting(submitterEmail: string) {
   const sentinel = (process.env.CONTACT_TEST_EMAIL ?? DEFAULT_TEST_EMAIL)
@@ -30,6 +23,9 @@ async function sendEmail(data: {
 }) {
   try {
     const resend = getResend();
+    if (!resend) {
+      throw new Error("RESEND_API_KEY environment variable is not set");
+    }
     const result = await resend.emails.send({
       from: data.from,
       to: data.to,
