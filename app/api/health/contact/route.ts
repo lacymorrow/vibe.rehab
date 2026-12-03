@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { RATE_LIMIT, assessSubmission } from "@/lib/contact-abuse-guard";
 
 /**
  * Contact-form health check (LAC-3573).
@@ -88,5 +89,35 @@ export async function GET(request: NextRequest) {
 			status: ok ? 200 : 503,
 			headers: { "Cache-Control": "no-store, max-age=0" },
 		},
+	);
+}
+
+/**
+ * Abuse probe (LAC-6012). Runs the guard against a supplied payload and returns
+ * the verdict WITHOUT sending mail, so Lifeboard asserts behaviour. Unlike GET
+ * it is never open: no HEALTHCHECK_TOKEN configured means no access. The probe
+ * sends `message`; this form calls that field `projectDetails`.
+ */
+export async function POST(request: NextRequest) {
+	if (!process.env.HEALTHCHECK_TOKEN || !isAuthorized(request)) {
+		return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+	}
+	let payload: Record<string, unknown>;
+	try {
+		payload = (await request.json()) as Record<string, unknown>;
+	} catch {
+		return NextResponse.json({ ok: false, error: "Body must be JSON" }, { status: 400 });
+	}
+	const verdict = assessSubmission({
+		...payload,
+		projectDetails: payload.projectDetails ?? payload.message,
+	});
+	return NextResponse.json(
+		{
+			ok: true,
+			mitigation: { honeypot: true, contentRules: true, rateLimit: RATE_LIMIT },
+			verdict,
+		},
+		{ headers: { "Cache-Control": "no-store, max-age=0" } },
 	);
 }
