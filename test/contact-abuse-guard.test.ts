@@ -55,3 +55,13 @@ describe('vibe.rehab specifics', () => {
     ).toBe('allow');
   });
 });
+
+describe("health probe payloads (Lifeboard ABUSE_PROBES)", () => {
+  it("bot rejects, honeypot drops, ordinary allows, via the message alias", () => {
+    const as = (p: Record<string, string>) =>
+      assessSubmission({ ...p, projectDetails: p.message }).action;
+    expect(as({ name: "Nquz Zusbir", message: "5115115958" })).toBe("reject");
+    expect(as({ name: "Dana", message: "A real sounding message", website: "http://spam.example" })).toBe("drop");
+    expect(as({ name: "Dana Whitfield", message: "Is there a team tier?" })).toBe("allow");
+  });
+});
