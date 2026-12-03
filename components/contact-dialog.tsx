@@ -25,13 +25,16 @@ export function ContactDialog({
     name: "",
     email: email || "",
     projectDetails: "",
+    website: "", // honeypot (LAC-6012): hidden from people, bots fill it
   });
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const handleSubmit = async (e: React.FormEvent, type: "submit" | "roast") => {
     e.preventDefault();
     setIsSubmitting(true);
+    setErrorMessage("");
 
     try {
       const response = await fetch("/api/send-email", {
@@ -43,6 +46,7 @@ export function ContactDialog({
           email: email || formData.email, // Use prop email if provided, otherwise form email
           name: formData.name,
           projectDetails: formData.projectDetails,
+          website: formData.website,
           ...(submittedValue && { submittedValue }),
           ...(detectedType && { detectedType }),
           type,
@@ -50,7 +54,14 @@ export function ContactDialog({
       });
 
       if (!response.ok) {
-        throw new Error("Failed to send email");
+        // 4xx bodies explain what to change; anything else is generic.
+        const body =
+          response.status < 500
+            ? await response.json().catch(() => null)
+            : null;
+        throw new Error(body?.error ?? "Failed to send email", {
+          cause: body?.error ? "user" : undefined,
+        });
       }
 
       setIsSubmitted(true);
@@ -59,12 +70,21 @@ export function ContactDialog({
       setTimeout(() => {
         onClose();
         setIsSubmitted(false);
-        setFormData({ name: "", email: email || "", projectDetails: "" });
+        setFormData({
+          name: "",
+          email: email || "",
+          projectDetails: "",
+          website: "",
+        });
       }, 2000);
     } catch (error) {
       console.error("Error sending email:", error);
       setIsSubmitting(false);
-      // You could add error handling here
+      setErrorMessage(
+        error instanceof Error && error.cause === "user"
+          ? error.message
+          : "Something went wrong sending that. Please try again.",
+      );
     }
   };
 
@@ -210,6 +230,28 @@ export function ContactDialog({
                 className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
               />
             </div>
+
+            {/* Honeypot (LAC-6012) */}
+            <div
+              aria-hidden="true"
+              style={{ position: "absolute", left: "-10000px" }}
+            >
+              <label htmlFor="website">Leave this field empty</label>
+              <input
+                type="text"
+                id="website"
+                tabIndex={-1}
+                autoComplete="off"
+                value={formData.website}
+                onChange={(e) => handleInputChange("website", e.target.value)}
+              />
+            </div>
+
+            {errorMessage && (
+              <p role="alert" className="text-sm text-red-600">
+                {errorMessage}
+              </p>
+            )}
 
             {/* Action buttons */}
             <div className="flex gap-3 flex-wrap">
