@@ -92,7 +92,7 @@ describe("sendViaMailService", () => {
       status: 422,
       error: "Could you add a little more detail about what you need?",
     });
-    expect((await rejected("too_fast")).error).not.toBe(GENERIC_FAILURE);
+    expect(await rejected("too_fast")).toMatchObject({ ok: false, status: 422 });
     expect(await rejected("something_new")).toEqual({ ok: false, status: 502, error: GENERIC_FAILURE });
   });
 
