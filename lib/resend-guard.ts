@@ -27,8 +27,8 @@ import type { Resend } from "resend";
  * works in dev.
  *
  * Every send in this app goes through `getResend()` in `resend.ts`, and a test
- * fails if a route constructs its own client. `api/health/contact` also calls
- * the HTTP API, with a `GET` only. Anything that takes `RESEND_API_KEY` and
+ * fails if a route constructs its own client. The contact form no longer uses
+ * Resend at all; it sends through mail.lacy.sh (LAC-9922). Anything that takes `RESEND_API_KEY` and
  * writes over HTTP directly would bypass this and need its own guard.
  */
 

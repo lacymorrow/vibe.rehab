@@ -1,12 +1,17 @@
 name: Contact form health check
 
 # LAC-3573: verify the contact form works every day so it can never silently
-# break again. Two layers:
-#   1. /api/health/contact — confirms Resend is configured and its credentials
-#      are still valid (no email sent).
-#   2. POST /api/send-email with an invalid body — confirms the serverless
-#      route is deployed and reachable (validation-only, no email sent).
-# If either fails the job fails, and GitHub emails the repo owner. Add a Slack
+# break again. Updated for LAC-9922: the form sends through the shared mail
+# service (mail.lacy.sh), so this site's Resend key no longer governs it.
+# Three layers, none of which sends email:
+#   1. GET /api/health/contact: MAIL_SECRET_VIBE_REHAB is set and the shared
+#      mail service is reachable.
+#   2. POST /api/health/contact: asks the mail service for its guard verdicts
+#      via dryRun (ordinary enquiry allowed, honeypot dropped, letterless body
+#      rejected). Also proves the secret is the right one.
+#   3. POST /api/send-email with an invalid body: the route is deployed and
+#      reachable (validation-only).
+# If any fails the job fails, and GitHub emails the repo owner. Add a Slack
 # webhook secret (SLACK_WEBHOOK_URL) to also get a chat alert.
 
 on:
@@ -21,7 +26,7 @@ jobs:
       SITE_URL: https://vibe.rehab
       HEALTHCHECK_TOKEN: ${{ secrets.HEALTHCHECK_TOKEN }}
     steps:
-      - name: Config health check (provider + credentials)
+      - name: Config health check (mail secret + shared service reachable)
         run: |
           echo "GET $SITE_URL/api/health/contact"
           code=$(curl -sL -o /tmp/health.json -w "%{http_code}" \
@@ -29,7 +34,19 @@ jobs:
             "$SITE_URL/api/health/contact")
           echo "HTTP $code"; cat /tmp/health.json; echo
           if [ "$code" != "200" ]; then
-            echo "::error::Contact form health check FAILED (HTTP $code). Email provider may be misconfigured."
+            echo "::error::Contact form health check FAILED (HTTP $code). MAIL_SECRET_VIBE_REHAB may be unset or mail.lacy.sh may be down."
+            exit 1
+          fi
+
+      - name: Abuse guard check (dry run against the mail service, sends nothing)
+        run: |
+          echo "POST $SITE_URL/api/health/contact"
+          code=$(curl -sL -X POST -o /tmp/guard.json -w "%{http_code}" \
+            -H "x-healthcheck-token: $HEALTHCHECK_TOKEN" \
+            "$SITE_URL/api/health/contact")
+          echo "HTTP $code"; cat /tmp/guard.json; echo
+          if [ "$code" != "200" ]; then
+            echo "::error::Abuse guard check FAILED (HTTP $code). The guard may have regressed, or the mail secret is wrong."
             exit 1
           fi
 
