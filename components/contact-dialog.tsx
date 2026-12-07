@@ -2,7 +2,7 @@
 
 import type React from "react";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X, Mail, User, MessageSquare, Github, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -30,6 +30,12 @@ export function ContactDialog({
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  // Dwell time from when the dialog opened. The mail service requires it and
+  // turns away a submit that comes faster than a person can type (LAC-9922).
+  const openedAt = useRef(Date.now());
+  useEffect(() => {
+    if (isOpen) openedAt.current = Date.now();
+  }, [isOpen]);
 
   const handleSubmit = async (e: React.FormEvent, type: "submit" | "roast") => {
     e.preventDefault();
@@ -47,6 +53,7 @@ export function ContactDialog({
           name: formData.name,
           projectDetails: formData.projectDetails,
           website: formData.website,
+          timeOnPageMs: Date.now() - openedAt.current,
           ...(submittedValue && { submittedValue }),
           ...(detectedType && { detectedType }),
           type,
