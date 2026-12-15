@@ -67,10 +67,29 @@ export default async function RoastPage({ params }: { params: Promise<{ id: stri
     notFound();
   }
 
+  const url = `${siteConfig.url}/roasts/${roast.id}`;
+  const articleSchema = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: roast.title,
+    description: roast.summary,
+    url,
+    mainEntityOfPage: url,
+    image: `${siteConfig.url}/og?title=${encodeURIComponent(roast.title)}`,
+    datePublished: roast.roastDate,
+    dateModified: roast.roastDate,
+    author: { "@type": "Organization", name: siteConfig.name, url: siteConfig.url },
+    publisher: { "@type": "Organization", name: siteConfig.name, url: siteConfig.url },
+  };
+
   const moreRoasts = getAllRoasts().filter((r) => r.id !== id);
 
   return (
     <main className="min-h-screen bg-slate-50">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema).replace(/</g, "\\u003c") }}
+      />
       <RoastDetail roast={roast} />
       {moreRoasts.length > 0 && (
         <aside className="border-t border-slate-200 bg-white">
